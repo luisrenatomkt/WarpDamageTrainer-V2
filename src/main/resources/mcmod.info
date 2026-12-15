@@ -1,0 +1,16 @@
+[
+  {
+    "modid": "warpdmgtrainer",
+    "name": "Warp Damage Trainer",
+    "description": "Teste de resistencia a dano configuravel (Damage Tank Test) com interface propria, HUD e estatisticas.",
+    "version": "${version}",
+    "mcversion": "${mcversion}",
+    "url": "",
+    "updateUrl": "",
+    "authorList": [],
+    "credits": "Inspirado no conceito Warp Damage.",
+    "logoFile": "",
+    "screenshots": [],
+    "dependencies": []
+  }
+]
