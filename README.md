@@ -5,7 +5,7 @@ Mod **client-side** para Minecraft Java **1.8.9** (Forge **11.15.1.2318**) que e
 | Item | Valor |
 |---|---|
 | Nome / ID interno | Warp Damage Trainer / `warpdmgtrainer` |
-| Versão | 1.0.0 |
+| Versão | 1.1.0 |
 | Minecraft / Loader | 1.8.9 / Forge 1.8.9-11.15.1.2318-1.8.9 |
 | Java | 8 |
 | Build | Gradle 2.14.1 + ForgeGradle 2.1-SNAPSHOT, mappings `stable_22` |
@@ -25,6 +25,16 @@ Mod **client-side** para Minecraft Java **1.8.9** (Forge **11.15.1.2318**) que e
 * **Monitor**: em qualquer servidor sem suporte, o mod **não aplica dano nenhum**; apenas registra o dano real recebido (queda de vida + absorção) e o tempo de sobrevivência. O mod nunca envia pacotes por conta própria, não tenta contornar anticheat nem aplica dano em servidor de terceiros.
 
 Não funciona em criativo nem espectador (a interface mostra uma mensagem explicando).
+
+### Remoção automática de itens dropados (v1.1.0)
+
+Enquanto o teste estiver **em execução ou pausado** no **treino local** e você estiver vivo, qualquer item que você largar (tecla Q, Ctrl+Q, soltar fora do inventário, Q sobre um slot) **desaparece na hora**: o evento `ItemTossEvent` do Forge é cancelado antes de o item virar entidade, então nada fica no chão, nada acumula e o inventário não é tocado. Só itens largados por você são afetados; blocos quebrados, mobs, drops de outros jogadores e itens já no chão não são mexidos.
+
+* **Sem botão.** O recurso liga ao iniciar o teste pelo painel e desliga sozinho quando o teste termina por qualquer motivo.
+* **Morte:** o `LivingDeathEvent` fecha a remoção na própria thread do servidor, no instante da morte; em seguida o teste é encerrado, o resultado é registrado e o HUD some como antes. Depois disso os drops (inclusive os da morte) seguem o comportamento normal do Minecraft e podem ser coletados.
+* **Renascer:** o mod continua desligado até você clicar em INICIAR TESTE de novo. Um novo início zera o contador "Itens removidos".
+* **Multiplayer:** o servidor é quem cria e remove entidades de item, e o cliente não pode impedir isso. Por isso, nos modos Monitor e Servidor a remoção **não é ativada** e nenhum drop é alterado (a interface informa). Esconder o item só no seu cliente deixaria o item existindo no servidor, e isso não foi implementado de propósito.
+* Limitação conhecida: depende de `ItemTossEvent` cobrir todos os caminhos de "largar item" do Forge 1.8.9; isso precisa ser confirmado no jogo.
 
 ### Honestidade das estatísticas
 
@@ -54,6 +64,8 @@ src/main/java/com/warpdmgtrainer/
   core/Fmt.java, TestPresets    formatação pt-BR e tabelas de dano/delay
   client/GuiWarpDamage.java     interface (GuiScreen nativa)
   client/HudRenderer.java       HUD
+  client/ItemRemovalEvents.java remoção de itens dropados (ItemTossEvent, LivingDeathEvent)
+  core/ItemRemovalGate.java     estado da remoção (thread-safe, testável)
   client/ClientEvents.java      teclas, ticks, conexão
   net/ServerBridge.java + mensagens   integração opcional com servidores
 tools/SelfCheck.java            verificações da lógica pura
@@ -66,7 +78,7 @@ tools/SelfCheck.java            verificações da lógica pura
    ```
    git init
    git add .
-   git commit -m "Warp Damage Trainer 1.0.0"
+   git commit -m "Warp Damage Trainer 1.1.0"
    git branch -M main
    git remote add origin https://SEU_USUARIO/WarpDamageTrainer.git   # use a URL do seu repositório
    git push -u origin main
@@ -75,7 +87,7 @@ tools/SelfCheck.java            verificações da lógica pura
 3. Abra a aba **Actions**. O workflow roda a cada push em `main`/`master` e também manualmente (**Run workflow**).
 4. Quando terminar, abra a execução e baixe o artefato **WarpDamageTrainer-jar** (rodapé da página, seção *Artifacts*).
 
-**Caminho do .jar:** dentro do runner, `build/libs/WarpDamageTrainer-1.0.0.jar`; para você, o arquivo vem dentro do artefato `WarpDamageTrainer-jar` (um .zip contendo o .jar).
+**Caminho do .jar:** dentro do runner, `build/libs/WarpDamageTrainer-1.1.0.jar`; para você, o arquivo vem dentro do artefato `WarpDamageTrainer-jar` (um .zip contendo o .jar).
 
 Detalhes da compilação:
 
@@ -87,7 +99,7 @@ Detalhes da compilação:
 ## Instalar no Minecraft
 
 1. Instale o Minecraft Forge **1.8.9 - 11.15.1.2318** (instalador oficial do Forge para 1.8.9) com Java 8.
-2. Copie `WarpDamageTrainer-1.0.0.jar` para `.minecraft/mods`.
+2. Copie `WarpDamageTrainer-1.1.0.jar` para `.minecraft/mods`.
 3. Abra o perfil **Forge** e entre em um mundo de sobrevivência ou aventura.
 
 ## Protocolo para servidores (Modo B)
@@ -101,16 +113,17 @@ O servidor decide se atende e é ele quem aplica o dano. Este repositório **nã
 
 ## Testes e validação
 
-Executado de verdade (ambiente do desenvolvimento):
+Executado de verdade (ambiente do desenvolvimento, sem Minecraft):
 
-* Lógica pura (`HitScheduler`, `Fmt`, `TestPresets`) compilada e executada com `tools/SelfCheck.java`: **16 verificações, todas passaram** (tabelas de dano e delay, formatação pt-BR, 20 golpes em 10 s a 500 ms/60 FPS, travamento de 5 s gera 1 golpe e 9 intervalos descartados, sem deriva, 10 ms/60 FPS no máximo 1 golpe por frame).
-* `mcmod.info` (JSON), `build.yml` (YAML) e `gradlew` (sintaxe sh) validados.
+* `tools/SelfCheck.java` compila e roda a lógica pura (`HitScheduler`, `Fmt`, `TestPresets`, `ItemRemovalGate`): **todas as verificações passaram**, incluindo as da v1.0.0 (tabelas, formatação, temporizador sem rajadas).
+* Cenários A a F da remoção de itens, **simulados sobre `ItemRemovalGate`** (eventos de drop e morte simulados; **não é teste dentro do jogo**): A) espada some com o teste ativo; B) vários itens somem; C) morte do dono desativa na hora; D) depois da morte a espada permanece; E) após renascer segue desligado; F) novo início reativa e zera o contador. Também: item de outro jogador não é removido, fim manual/interrupção desativa, jogador sem vida nunca tem item removido.
+* `mcmod.info` (JSON), `build.yml` (YAML) e `gradlew` (sintaxe sh) validados; nenhum erro de sintaxe Java no projeto (os únicos erros restantes são símbolos do Minecraft/Forge ausentes neste ambiente).
 
-**Não executado** (sem acesso a Minecraft/Forge/Gradle neste ambiente): compilação com ForgeGradle, geração do `.jar`, execução no jogo, interface, HUD, dano real, persistência no `.cfg` e o workflow no GitHub. A conferência de nomes da API Forge 1.8.9 foi feita por revisão manual, não por compilação. A primeira execução do workflow é o teste real; se der erro de compilação, envie o log para correção.
+**Não executado** (sem acesso a Minecraft/Forge/Gradle aqui; os repositórios do Forge estavam inacessíveis): compilação com ForgeGradle, geração do `.jar`, e todo teste dentro do jogo (interface, HUD, dano real, persistência, remoção real de itens, morte e renascimento). Os nomes da API Forge 1.8.9 foram conferidos por revisão, não por compilação. A primeira execução do workflow é o teste real; se der erro, envie o log.
 
 Para rodar as verificações da lógica pura (JDK 8+):
 
 ```
-javac -d /tmp/sc src/main/java/com/warpdmgtrainer/core/{Fmt,HitScheduler,TestPresets}.java tools/SelfCheck.java
+javac -d /tmp/sc src/main/java/com/warpdmgtrainer/core/{Fmt,HitScheduler,TestPresets,ItemRemovalGate}.java tools/SelfCheck.java
 java -cp /tmp/sc SelfCheck
 ```

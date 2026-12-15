@@ -2,6 +2,7 @@ package com.warpdmgtrainer;
 
 import com.warpdmgtrainer.client.ClientEvents;
 import com.warpdmgtrainer.client.HudRenderer;
+import com.warpdmgtrainer.client.ItemRemovalEvents;
 import com.warpdmgtrainer.config.ModConfig;
 import com.warpdmgtrainer.core.TestManager;
 import com.warpdmgtrainer.net.ServerBridge;
@@ -17,7 +18,7 @@ import net.minecraftforge.fml.common.event.FMLPreInitializationEvent;
 public class WarpDamageTrainer {
     public static final String MODID = "warpdmgtrainer";
     public static final String NAME = "Warp Damage Trainer";
-    public static final String VERSION = "1.0.0";
+    public static final String VERSION = "1.1.0";
 
     private ModConfig config;
     private TestManager manager;
@@ -42,5 +43,6 @@ public class WarpDamageTrainer {
         FMLCommonHandler.instance().bus().register(events);   // ticks e eventos de rede (FML)
         MinecraftForge.EVENT_BUS.register(events);            // WorldEvent
         MinecraftForge.EVENT_BUS.register(hud);               // RenderGameOverlayEvent
+        MinecraftForge.EVENT_BUS.register(new ItemRemovalEvents(manager.getItemGate())); // ItemTossEvent / LivingDeathEvent
     }
 }

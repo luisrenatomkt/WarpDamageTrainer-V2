@@ -201,9 +201,10 @@ public class GuiWarpDamage extends GuiScreen {
                 drawString(fontRendererObj, lines.get(i), lx, wy + i * 9, 0xFFAA00);
             }
         }
-        if (manager.getBlockedByInvulnerability() > 0 || manager.getReduced() > 0 || manager.getSkippedSlots() > 0) {
-            String extra = "Bloq. por invulnerabilidade: " + manager.getBlockedByInvulnerability()
-                    + " | Reduzidos: " + manager.getReduced() + " | Descartados (FPS): " + manager.getSkippedSlots();
+        if (manager.getBlockedByInvulnerability() > 0 || manager.getReduced() > 0 || manager.getSkippedSlots() > 0 || manager.getItemsRemoved() > 0) {
+            String extra = "Invuln.: " + manager.getBlockedByInvulnerability()
+                    + " | Reduz.: " + manager.getReduced() + " | Desc. FPS: " + manager.getSkippedSlots()
+                    + " | Itens removidos: " + manager.getItemsRemoved();
             drawString(fontRendererObj, fontRendererObj.trimStringToWidth(extra, W - 16), lx, top + 184, 0xAAAAAA);
         }
         String status = manager.getStatusMessage();

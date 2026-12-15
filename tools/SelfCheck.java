@@ -1,6 +1,10 @@
 import com.warpdmgtrainer.core.Fmt;
 import com.warpdmgtrainer.core.HitScheduler;
+import com.warpdmgtrainer.core.ItemRemovalGate;
 import com.warpdmgtrainer.core.TestPresets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
 
 /** Verificações da lógica pura (sem Minecraft). Uso: veja README, seção "Testes". */
 public class SelfCheck {
@@ -60,7 +64,64 @@ public class SelfCheck {
         check("10 ms @60FPS: ~60 golpes em 1 s (obtido " + h10 + ")", h10 >= 59 && h10 <= 61);
         check("10 ms @60FPS: slots perdidos contabilizados (" + s.getSkippedSlots() + ")", s.getSkippedSlots() > 0);
 
+        itemRemovalScenarios();
+
         System.out.println(failures == 0 ? "TODAS AS VERIFICACOES PASSARAM" : failures + " FALHA(S)");
         System.exit(failures == 0 ? 0 : 1);
+    }
+
+    /** Simula os eventos do servidor sobre a logica de ItemRemovalGate (NAO e teste dentro do jogo). */
+    static void toss(ItemRemovalGate g, List<String> ground, UUID p, boolean alive, String item) {
+        if (!g.shouldRemoveToss(p, alive)) ground.add(item); // se nao removido, o item fica no chao
+    }
+
+    static void itemRemovalScenarios() {
+        ItemRemovalGate g = new ItemRemovalGate();
+        List<String> ground = new ArrayList<String>();
+        UUID me = UUID.randomUUID(), other = UUID.randomUUID();
+
+        toss(g, ground, me, true, "espada");
+        check("sem teste ativo: drop normal (controle)", ground.size() == 1);
+        ground.clear();
+
+        g.activate(me);
+        toss(g, ground, me, true, "espada");
+        check("A: teste ativo, espada dropada some", ground.isEmpty());
+
+        for (String it : new String[]{"armadura", "picareta", "bloco", "maca", "pocao"}) toss(g, ground, me, true, it);
+        check("B: varios itens dropados, todos somem (removidos=" + g.getRemovedCount() + ")",
+                ground.isEmpty() && g.getRemovedCount() == 6);
+
+        toss(g, ground, other, true, "item de outro jogador");
+        check("item de OUTRO jogador nao e removido", ground.size() == 1);
+        ground.clear();
+
+        g.onPlayerDeath(other);
+        check("morte de outro jogador nao desativa", g.isActive());
+
+        g.onPlayerDeath(me);
+        check("C: morte do dono desativa imediatamente", !g.isActive());
+
+        toss(g, ground, me, false, "espada");
+        check("D: apos a morte, espada permanece no chao", ground.size() == 1);
+        ground.clear();
+
+        toss(g, ground, me, true, "espada");
+        check("E: apos renascer, continua desligado ate novo inicio", ground.size() == 1 && !g.isActive());
+        ground.clear();
+
+        g.activate(me);
+        check("F: novo inicio zera o contador", g.getRemovedCount() == 0);
+        toss(g, ground, me, true, "espada");
+        check("F: remocao volta a funcionar", ground.isEmpty() && g.getRemovedCount() == 1);
+
+        g.deactivate();
+        toss(g, ground, me, true, "espada");
+        check("encerramento manual/interrupcao (deactivate) devolve drops ao normal", ground.size() == 1);
+        ground.clear();
+
+        g.activate(me);
+        toss(g, ground, me, false, "drop com vida zero");
+        check("jogador sem vida: nada e removido mesmo com portao ativo (corrida morte/evento)", ground.size() == 1);
     }
 }

@@ -25,6 +25,7 @@ public class TestManager {
     private final Minecraft mc = Minecraft.getMinecraft();
     private final ModConfig config;
     private final HitScheduler scheduler = new HitScheduler();
+    private final ItemRemovalGate itemGate = new ItemRemovalGate();
     private final Queue<HitResult> results = new ConcurrentLinkedQueue<HitResult>();
 
     private TestState state = TestState.IDLE;
@@ -107,6 +108,14 @@ public class TestManager {
         results.clear();
         state = TestState.RUNNING;
 
+        // Remoção de itens dropados: somente no treino local, onde o servidor integrado é o seu próprio.
+        if (mode == TestMode.LOCAL) {
+            itemGate.activate(p.getUniqueID());
+        } else {
+            itemGate.deactivate();
+            itemGate.resetCount();
+        }
+
         if (mode == TestMode.SERVER) ServerBridge.sendStart(runDamagePoints, runDelayMs);
         statusMessage = "Teste iniciado (" + mode.label + ").";
     }
@@ -142,6 +151,7 @@ public class TestManager {
         appliedPoints = 0.0;
         activeNanos = 0L;
         bestSessionMs = 0;
+        itemGate.resetCount();
         lastReason = null;
         state = TestState.IDLE;
         config.bestTimeMs = 0;
@@ -152,6 +162,7 @@ public class TestManager {
     }
 
     private void finish(EndReason reason) {
+        itemGate.deactivate(); // primeiro de tudo: qualquer fim de teste (morte, manual, interrupção) devolve os drops ao normal
         int durationMs = (int) Math.min(Integer.MAX_VALUE, activeNanos / 1_000_000L);
         state = TestState.FINISHED;
         lastReason = reason;
@@ -166,16 +177,17 @@ public class TestManager {
         config.totalRuns++;
         String date = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT).format(new Date(startEpochMs));
         config.addHistory(String.format(Locale.ROOT,
-                "%s | %s | dano %d pts | delay %d ms | duracao %d ms | recebidos %d | bloqueados %d | configurado %.1f pts | registrado %.1f pts | %s",
+                "%s | %s | dano %d pts | delay %d ms | duracao %d ms | recebidos %d | bloqueados %d | configurado %.1f pts | registrado %.1f pts | itens removidos %d | %s",
                 date, mode.code, runDamagePoints, runDelayMs, durationMs, landed, blocked,
-                mode == TestMode.LOCAL ? requestedPoints : 0.0, appliedPoints, reason.code));
+                mode == TestMode.LOCAL ? requestedPoints : 0.0, appliedPoints, itemGate.getRemovedCount(), reason.code));
         config.save();
 
         statusMessage = "Teste encerrado: " + reason.label + ".";
         if (mc.thePlayer != null) {
             mc.thePlayer.addChatMessage(new ChatComponentText("\u00a76[Warp Damage] \u00a7fTeste encerrado (" + reason.label
                     + "): tempo " + Fmt.duration(durationMs) + ", golpes recebidos " + landed
-                    + ", dano registrado " + Fmt.hearts(appliedPoints) + " corações."));
+                    + ", dano registrado " + Fmt.hearts(appliedPoints) + " corações"
+                    + (itemGate.getRemovedCount() > 0 ? ", itens removidos " + itemGate.getRemovedCount() : "") + "."));
         }
     }
 
@@ -303,6 +315,9 @@ public class TestManager {
     public double getAppliedPoints() { return appliedPoints; }
     public int getBestSessionMs() { return bestSessionMs; }
     public int getBestAllTimeMs() { return config.bestTimeMs; }
+    public ItemRemovalGate getItemGate() { return itemGate; }
+    public boolean isItemRemovalActive() { return itemGate.isActive(); }
+    public int getItemsRemoved() { return itemGate.getRemovedCount(); }
     public int getRunDamagePoints() { return runDamagePoints; }
     public int getRunDelayMs() { return runDelayMs; }
 
@@ -324,13 +339,13 @@ public class TestManager {
         TestMode m = frozen ? mode : previewMode();
         int delay = frozen ? runDelayMs : TestPresets.DELAY_MS[config.delayIndex];
         if (m == TestMode.MONITOR) {
-            return "Modo monitor: o servidor não autorizou o teste. O mod só registra o dano real recebido e não aplica dano.";
+            return "Modo monitor: servidor sem autorização. Só registra o dano real; não aplica dano nem remove itens dropados.";
         }
         if (m == TestMode.SERVER) {
-            return "Modo servidor: o dano é aplicado pelo servidor autorizado; o mod apenas mede o dano real recebido.";
+            return "Modo servidor: o servidor aplica o dano e o mod só mede. A remoção de itens dropados não é feita.";
         }
         if (delay < TestPresets.INVULNERABILITY_MS) {
-            return "Delay abaixo de 500 ms: a invulnerabilidade temporária do jogo bloqueia golpes. Só o dano realmente aplicado é contado.";
+            return "Delay < 500 ms: a invulnerabilidade temporária (0,5 s) bloqueia golpes; só o dano realmente aplicado conta.";
         }
         return "";
     }

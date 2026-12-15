@@ -31,7 +31,9 @@ public class HudRenderer {
         Minecraft mc = Minecraft.getMinecraft();
         FontRenderer fr = mc.fontRendererObj;
         String stateText = manager.getState() == TestState.PAUSED ? S + "ePAUSADO" : S + "aEM EXECUÇÃO";
-        String[] lines = new String[] {
+        boolean itemLine = manager.isItemRemovalActive();
+        String[] lines = new String[itemLine ? 6 : 5];
+        String[] base = new String[] {
                 S + "l" + S + "6WARP DAMAGE " + S + "r" + stateText,
                 S + "7Tempo: " + S + "f" + Fmt.duration(manager.getElapsedMs()),
                 S + "7Golpes: " + S + "f" + manager.getLanded() + S + "7  Bloq.: " + S + "f" + manager.getBlocked(),
@@ -39,6 +41,8 @@ public class HudRenderer {
                         + Fmt.seconds(manager.getRunDelayMs()) + " s",
                 S + "7Registrado: " + S + "f" + Fmt.dec1(manager.getAppliedPoints() / 2.0) + " cor."
         };
+        System.arraycopy(base, 0, lines, 0, base.length);
+        if (itemLine) lines[5] = S + "7Itens removidos: " + S + "f" + manager.getItemsRemoved();
         int x = config.hudX, y = config.hudY;
         int w = 0;
         for (String l : lines) w = Math.max(w, fr.getStringWidth(l));
