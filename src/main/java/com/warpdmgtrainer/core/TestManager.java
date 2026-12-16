@@ -26,6 +26,7 @@ public class TestManager {
     private final ModConfig config;
     private final HitScheduler scheduler = new HitScheduler();
     private final ItemRemovalGate itemGate = new ItemRemovalGate();
+    private final DeathScreenPolicy deathPolicy = new DeathScreenPolicy();
     private final Queue<HitResult> results = new ConcurrentLinkedQueue<HitResult>();
 
     private TestState state = TestState.IDLE;
@@ -106,6 +107,7 @@ public class TestManager {
         trackedHealth = -1F;
         sessionId++;
         results.clear();
+        deathPolicy.onTestStarted();
         state = TestState.RUNNING;
 
         // Remoção de itens dropados: somente no treino local, onde o servidor integrado é o seu próprio.
@@ -116,8 +118,23 @@ public class TestManager {
             itemGate.resetCount();
         }
 
+        // Kit de recraft + sopas (somente treino local: o servidor integrado é a autoridade sobre o inventário).
+        String kitNote = "";
+        if (config.recraftIndex >= 0 && config.recraftIndex < RecraftType.values().length) {
+            RecraftType rt = RecraftType.values()[config.recraftIndex];
+            IntegratedServer srv = mc.getIntegratedServer();
+            if (mode == TestMode.LOCAL && srv != null) {
+                KitGiver.give(srv, p.getUniqueID(), rt);
+                kitNote = " Recraft " + rt.label + " + sopas no inventário.";
+                p.addChatMessage(new ChatComponentText("\u00a76[Warp Damage] \u00a7fRecraft " + rt.label
+                        + " + sopas entregues ao inventário."));
+            } else {
+                kitNote = " Recraft só no treino local.";
+            }
+        }
+
         if (mode == TestMode.SERVER) ServerBridge.sendStart(runDamagePoints, runDelayMs);
-        statusMessage = "Teste iniciado (" + mode.label + ").";
+        statusMessage = "Teste iniciado (" + mode.label + ")." + kitNote;
     }
 
     public void togglePause() {
@@ -169,6 +186,7 @@ public class TestManager {
         sessionId++; // invalida resultados ainda em trânsito
         results.clear();
         if (mode == TestMode.SERVER) ServerBridge.sendStop();
+        deathPolicy.onTestFinished(reason == EndReason.DEATH, System.nanoTime());
 
         if (reason == EndReason.DEATH) {
             if (durationMs > bestSessionMs) bestSessionMs = durationMs;
@@ -200,6 +218,8 @@ public class TestManager {
         lastNanos = now;
 
         drainResults();
+        // A tela de morte foi pulada: fecha o teste por morte (depois de contabilizar o último golpe, se já chegou).
+        if (deathPolicy.consumeScreenSeen() && isActive()) finish(EndReason.DEATH);
         if (state != TestState.RUNNING) return;
         if (mc.theWorld == null || mc.thePlayer == null) {
             finish(EndReason.INTERRUPTED);
@@ -315,6 +335,9 @@ public class TestManager {
     public double getAppliedPoints() { return appliedPoints; }
     public int getBestSessionMs() { return bestSessionMs; }
     public int getBestAllTimeMs() { return config.bestTimeMs; }
+    /** true se a tela "Morreste!" deve ser pulada agora (teste em andamento ou acabou de terminar por morte). */
+    public boolean shouldSkipDeathScreen() { return deathPolicy.shouldSkip(isActive(), System.nanoTime()); }
+    public void onDeathScreenSkipped() { deathPolicy.onSkipped(); }
     public ItemRemovalGate getItemGate() { return itemGate; }
     public boolean isItemRemovalActive() { return itemGate.isActive(); }
     public int getItemsRemoved() { return itemGate.getRemovedCount(); }

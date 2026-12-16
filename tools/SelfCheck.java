@@ -1,6 +1,9 @@
+import com.warpdmgtrainer.core.DeathScreenPolicy;
 import com.warpdmgtrainer.core.Fmt;
 import com.warpdmgtrainer.core.HitScheduler;
 import com.warpdmgtrainer.core.ItemRemovalGate;
+import com.warpdmgtrainer.core.KitLayout;
+import com.warpdmgtrainer.core.RecraftType;
 import com.warpdmgtrainer.core.TestPresets;
 import java.util.ArrayList;
 import java.util.List;
@@ -65,6 +68,8 @@ public class SelfCheck {
         check("10 ms @60FPS: slots perdidos contabilizados (" + s.getSkippedSlots() + ")", s.getSkippedSlots() > 0);
 
         itemRemovalScenarios();
+        kitLayoutChecks();
+        deathScreenChecks();
 
         System.out.println(failures == 0 ? "TODAS AS VERIFICACOES PASSARAM" : failures + " FALHA(S)");
         System.exit(failures == 0 ? 0 : 1);
@@ -123,5 +128,51 @@ public class SelfCheck {
         g.activate(me);
         toss(g, ground, me, false, "drop com vida zero");
         check("jogador sem vida: nada e removido mesmo com portao ativo (corrida morte/evento)", ground.size() == 1);
+    }
+
+    static void kitLayoutChecks() {
+        check("3 tipos de recraft", RecraftType.values().length == 3);
+        for (RecraftType t : RecraftType.values()) {
+            int keep = 0, soup = 0, bowl = 0, a = 0, b = 0;
+            for (int slot = 0; slot < KitLayout.SLOT_COUNT; slot++) {
+                switch (KitLayout.roleFor(slot, t)) {
+                    case KEEP: keep++; break;
+                    case SOUP: soup++; break;
+                    case BOWL: bowl++; break;
+                    case INGREDIENT_A: a++; break;
+                    case INGREDIENT_B: b++; break;
+                }
+            }
+            int ing = t.ingredientSlots;
+            check("kit " + t.label + ": slot 0 intacto, 1 tigela, " + ing + " ingrediente(s), resto sopa (" + soup + ")",
+                    keep == 1 && bowl == 1 && a == 1 && b == (ing >= 2 ? 1 : 0) && soup == 36 - 1 - 1 - 1 - b);
+            check("kit " + t.label + ": slot 0 (espada) preservado", KitLayout.roleFor(0, t) == KitLayout.Role.KEEP);
+        }
+        check("cogumelos usam os slots 13, 14 e 15", KitLayout.roleFor(13, RecraftType.MUSHROOM) == KitLayout.Role.BOWL
+                && KitLayout.roleFor(14, RecraftType.MUSHROOM) == KitLayout.Role.INGREDIENT_A
+                && KitLayout.roleFor(15, RecraftType.MUSHROOM) == KitLayout.Role.INGREDIENT_B);
+        check("cacto/cocoa: slot 15 vira sopa", KitLayout.roleFor(15, RecraftType.CACTUS) == KitLayout.Role.SOUP
+                && KitLayout.roleFor(15, RecraftType.COCOA) == KitLayout.Role.SOUP);
+    }
+
+    static void deathScreenChecks() {
+        long sec = 1_000_000_000L;
+        DeathScreenPolicy d = new DeathScreenPolicy();
+        check("tela de morte: fora do teste, NAO pula (morte normal)", !d.shouldSkip(false, 0L));
+        d.onTestStarted();
+        check("tela de morte: teste ativo, pula", d.shouldSkip(true, 10 * sec));
+        d.onSkipped();
+        check("pulou: o proximo frame fecha o teste por morte (uma unica vez)", d.consumeScreenSeen() && !d.consumeScreenSeen());
+        d.onTestFinished(true, 11 * sec);
+        check("depois de pulada, nao sobra janela para a proxima morte", !d.shouldSkip(false, 11 * sec + 1));
+
+        d.onTestStarted();
+        d.onTestFinished(true, 20 * sec); // mod detectou a morte antes de a tela abrir
+        check("morte detectada antes da tela: pula dentro de 3 s", d.shouldSkip(false, 21 * sec));
+        check("janela expira apos 3 s", !d.shouldSkip(false, 24 * sec));
+
+        d.onTestStarted();
+        d.onTestFinished(false, 30 * sec); // encerramento manual
+        check("encerramento manual nao abre janela: morte seguinte e normal", !d.shouldSkip(false, 30 * sec + 1));
     }
 }

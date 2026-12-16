@@ -5,7 +5,7 @@ Mod **client-side** para Minecraft Java **1.8.9** (Forge **11.15.1.2318**) que e
 | Item | Valor |
 |---|---|
 | Nome / ID interno | Warp Damage Trainer / `warpdmgtrainer` |
-| Versão | 1.1.0 |
+| Versão | 1.3.0 |
 | Minecraft / Loader | 1.8.9 / Forge 1.8.9-11.15.1.2318-1.8.9 |
 | Java | 8 |
 | Build | Gradle 2.14.1 + ForgeGradle 2.1-SNAPSHOT, mappings `stable_22` |
@@ -25,6 +25,24 @@ Mod **client-side** para Minecraft Java **1.8.9** (Forge **11.15.1.2318**) que e
 * **Monitor**: em qualquer servidor sem suporte, o mod **não aplica dano nenhum**; apenas registra o dano real recebido (queda de vida + absorção) e o tempo de sobrevivência. O mod nunca envia pacotes por conta própria, não tenta contornar anticheat nem aplica dano em servidor de terceiros.
 
 Não funciona em criativo nem espectador (a interface mostra uma mensagem explicando).
+
+### Renascimento automático (v1.3.0)
+
+Se você morrer **durante um teste** (em execução ou pausado), a tela "Morreste!" não aparece: o mod cancela a abertura dela e envia o mesmo pedido de respawn que o botão **Renascer** enviaria, então você volta na hora ao ponto de renascimento normal (cama ou spawn do mundo). O teste é encerrado como morte e o resultado é registrado normalmente.
+
+* **Só vale no Warp Damage:** fora de um teste, a morte continua normal, com a tela padrão. A exceção é uma janela de 3 s logo após um teste terminar por morte (para o caso de a tela abrir um instante depois de o mod detectar a morte); ela é consumida na primeira vez e não afeta a morte seguinte. Encerrar o teste manualmente não abre janela nenhuma.
+* **Segurança:** se o respawn não ocorrer, o pedido é repetido duas vezes e, depois de 3 s, a tela de morte normal é exibida, para você nunca ficar preso.
+* **Multiplayer:** o mod só faz o pedido de respawn que o próprio botão faria; se o servidor tiver regras próprias de morte, quem decide é ele.
+
+### Recraft + sopas (v1.2.0)
+
+No painel há uma linha **Recraft** com 3 opções: **COGUMELOS** (cogumelo vermelho e marrom), **CACTO** e **COCOA BEANS**. Escolha uma (clicar de novo desmarca; o padrão é nenhum) e clique em **INICIAR TESTE**: o recraft escolhido e as sopas vão **instantaneamente** para o seu inventário, na disposição dos prints de referência:
+
+* hotbar, slot 1: sua espada, **não é tocada**;
+* 5º slot da fileira de cima do inventário: 64 tigelas; 6º: 64 do ingrediente (cogumelo vermelho, cacto ou cocoa beans); 7º (só em Cogumelos): 64 cogumelos marrons;
+* todos os outros slots (hotbar 2 a 9 e o resto do inventário): sopa de cogumelo (no 1.8.9 ela empilha só 1).
+
+Atenção: o kit **substitui** o que estiver nesses slots (as peças de armadura e o slot 1 da hotbar ficam intactos). Funciona só no treino local; em multiplayer o servidor manda no inventário, então nada é entregue e a interface avisa. A escolha é salva em `config/warpdmgtrainer.cfg` (`recraft`). A interface ficou 20 px mais alta; em janelas muito pequenas use uma escala de GUI menor.
 
 ### Remoção automática de itens dropados (v1.1.0)
 
@@ -66,6 +84,8 @@ src/main/java/com/warpdmgtrainer/
   client/HudRenderer.java       HUD
   client/ItemRemovalEvents.java remoção de itens dropados (ItemTossEvent, LivingDeathEvent)
   core/ItemRemovalGate.java     estado da remoção (thread-safe, testável)
+  core/RecraftType, KitLayout, KitGiver   kit de recraft + sopas
+  core/DeathScreenPolicy.java   quando pular a tela de morte
   client/ClientEvents.java      teclas, ticks, conexão
   net/ServerBridge.java + mensagens   integração opcional com servidores
 tools/SelfCheck.java            verificações da lógica pura
@@ -78,7 +98,7 @@ tools/SelfCheck.java            verificações da lógica pura
    ```
    git init
    git add .
-   git commit -m "Warp Damage Trainer 1.1.0"
+   git commit -m "Warp Damage Trainer 1.3.0"
    git branch -M main
    git remote add origin https://SEU_USUARIO/WarpDamageTrainer.git   # use a URL do seu repositório
    git push -u origin main
@@ -87,7 +107,7 @@ tools/SelfCheck.java            verificações da lógica pura
 3. Abra a aba **Actions**. O workflow roda a cada push em `main`/`master` e também manualmente (**Run workflow**).
 4. Quando terminar, abra a execução e baixe o artefato **WarpDamageTrainer-jar** (rodapé da página, seção *Artifacts*).
 
-**Caminho do .jar:** dentro do runner, `build/libs/WarpDamageTrainer-1.1.0.jar`; para você, o arquivo vem dentro do artefato `WarpDamageTrainer-jar` (um .zip contendo o .jar).
+**Caminho do .jar:** dentro do runner, `build/libs/WarpDamageTrainer-1.3.0.jar`; para você, o arquivo vem dentro do artefato `WarpDamageTrainer-jar` (um .zip contendo o .jar).
 
 Detalhes da compilação:
 
@@ -99,7 +119,7 @@ Detalhes da compilação:
 ## Instalar no Minecraft
 
 1. Instale o Minecraft Forge **1.8.9 - 11.15.1.2318** (instalador oficial do Forge para 1.8.9) com Java 8.
-2. Copie `WarpDamageTrainer-1.1.0.jar` para `.minecraft/mods`.
+2. Copie `WarpDamageTrainer-1.3.0.jar` para `.minecraft/mods`.
 3. Abra o perfil **Forge** e entre em um mundo de sobrevivência ou aventura.
 
 ## Protocolo para servidores (Modo B)
@@ -117,6 +137,8 @@ Executado de verdade (ambiente do desenvolvimento, sem Minecraft):
 
 * `tools/SelfCheck.java` compila e roda a lógica pura (`HitScheduler`, `Fmt`, `TestPresets`, `ItemRemovalGate`): **todas as verificações passaram**, incluindo as da v1.0.0 (tabelas, formatação, temporizador sem rajadas).
 * Cenários A a F da remoção de itens, **simulados sobre `ItemRemovalGate`** (eventos de drop e morte simulados; **não é teste dentro do jogo**): A) espada some com o teste ativo; B) vários itens somem; C) morte do dono desativa na hora; D) depois da morte a espada permanece; E) após renascer segue desligado; F) novo início reativa e zera o contador. Também: item de outro jogador não é removido, fim manual/interrupção desativa, jogador sem vida nunca tem item removido.
+* Regra da tela de morte (`DeathScreenPolicy`): fora do teste não pula, em teste pula, janela de 3 s consumida e sem sobras, fim manual não abre janela.
+* Disposição do kit de recraft (`KitLayout`), para os 3 tipos: slot 0 preservado, 1 tigela, ingredientes nos slots 13/14/15, resto sopa.
 * `mcmod.info` (JSON), `build.yml` (YAML) e `gradlew` (sintaxe sh) validados; nenhum erro de sintaxe Java no projeto (os únicos erros restantes são símbolos do Minecraft/Forge ausentes neste ambiente).
 
 **Não executado** (sem acesso a Minecraft/Forge/Gradle aqui; os repositórios do Forge estavam inacessíveis): compilação com ForgeGradle, geração do `.jar`, e todo teste dentro do jogo (interface, HUD, dano real, persistência, remoção real de itens, morte e renascimento). Os nomes da API Forge 1.8.9 foram conferidos por revisão, não por compilação. A primeira execução do workflow é o teste real; se der erro, envie o log.
@@ -124,6 +146,6 @@ Executado de verdade (ambiente do desenvolvimento, sem Minecraft):
 Para rodar as verificações da lógica pura (JDK 8+):
 
 ```
-javac -d /tmp/sc src/main/java/com/warpdmgtrainer/core/{Fmt,HitScheduler,TestPresets,ItemRemovalGate}.java tools/SelfCheck.java
+javac -d /tmp/sc src/main/java/com/warpdmgtrainer/core/{Fmt,HitScheduler,TestPresets,ItemRemovalGate,RecraftType,KitLayout,DeathScreenPolicy}.java tools/SelfCheck.java
 java -cp /tmp/sc SelfCheck
 ```

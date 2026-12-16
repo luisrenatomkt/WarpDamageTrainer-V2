@@ -18,6 +18,7 @@ public class ModConfig {
 
     public int damageIndex = 2;   // 2 corações
     public int delayIndex = 5;    // 0,50 s
+    public int recraftIndex = -1; // -1 = nenhum; 0 cogumelos, 1 cacto, 2 cocoa
     public boolean hudEnabled = true;
     public int hudX = 4;
     public int hudY = 4;
@@ -35,6 +36,8 @@ public class ModConfig {
                 "Indice do nivel de dano (0 = 1 coracao ... 8 = 5 coracoes).");
         delayIndex = cfg.getInt("indiceDelay", CAT_GERAL, 5, 0, TestPresets.DELAY_MS.length - 1,
                 "Indice do delay (0 = 2,00 s ... 9 = 0,01 s).");
+        recraftIndex = cfg.getInt("recraft", CAT_GERAL, -1, -1, 2,
+                "Recraft entregue ao iniciar o teste (-1 = nenhum, 0 = cogumelos, 1 = cacto, 2 = cocoa beans)." );
         hudEnabled = cfg.getBoolean("hudAtivo", CAT_HUD, true, "Mostra o HUD durante o teste.");
         hudX = cfg.getInt("hudX", CAT_HUD, 4, 0, 4000, "Posicao X do HUD.");
         hudY = cfg.getInt("hudY", CAT_HUD, 4, 0, 4000, "Posicao Y do HUD.");
@@ -51,6 +54,7 @@ public class ModConfig {
     public void save() {
         cfg.get(CAT_GERAL, "nivelDano", 2).set(damageIndex);
         cfg.get(CAT_GERAL, "indiceDelay", 5).set(delayIndex);
+        cfg.get(CAT_GERAL, "recraft", -1).set(recraftIndex);
         cfg.get(CAT_HUD, "hudAtivo", true).set(hudEnabled);
         cfg.get(CAT_HUD, "hudX", 4).set(hudX);
         cfg.get(CAT_HUD, "hudY", 4).set(hudY);
